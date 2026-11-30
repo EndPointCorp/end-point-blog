@@ -1,19 +1,27 @@
 ---
 author: "Kevin Campusano"
 title: "Writing integration tests for an ASP.NET Web API"
-date: 2026-10-29
+description: "An updated guide to writing integration tests for an ASP.NET Web API with xUnit, using fixtures that wrap each test in a database transaction and exercise the full HTTP stack."
+featured:
+  endpoint: true
+  image_url: /blog/2026/11/writing-integration-tests-for-an-asp.net-web-api/cover.webp
+date: 2026-11-30
+github_issue_number: 2212
 tags:
 - testing
 - dotnet
-- aspdotnet
 - csharp
 ---
+
+![Snow-capped mountain peaks rising above green forested hills, with trees and a few small buildings in the foreground.](/blog/2026/11/writing-integration-tests-for-an-asp.net-web-api/cover.webp)
+
+<!-- Photo by Bimal Gharti Magar, 2026. -->
 
 A few years ago, I wrote a [blog post](https://www.endpointdev.com/blog/2024/05/writing-integration-tests-for-an-asp.net-web-api/) about writing [integration tests](https://en.wikipedia.org/wiki/Integration_testing) for [ASP.NET](https://dotnet.microsoft.com/en-us/apps/aspnet) Web APIs.
 
 Fast forward to today, and things have changed. So I thought it'd be a good idea to revisit this topic, and update that post in order to explain the new techniques and framework features that are available now. So here we are.
 
-## Integration tests
+### Integration tests
 
 Integration tests exercise a system by instantiating major components and making them interact with each other. They are great for validating important use case scenarios in an end-to-end or close to end-to-end manner.
 
@@ -21,7 +29,7 @@ Full integration tests seldom use [mocks or fake objects](https://www.softwarete
 
 In this article, we're going to discuss how to write such tests for web APIs built using ASP.NET.
 
-## Introducing the project
+### Introducing the project
 
 We'll use an existing ASP.NET Web API project to demonstrate how to write these tests. This API is part of [End Point Ecommerce](https://github.com/EndPointCorp/end-point-ecommerce), a simple and straightforward open source E-commerce system that was developed here at End Point.
 
@@ -33,7 +41,7 @@ Our plan is to develop integration tests that exercise the entire stack. That is
 2. Create [fixtures](https://xunit.net/docs/shared-context#class-fixture) that will connect our tests to a database, wrap them in database transactions, and configure the system for testing.
 3. Write some tests that interact with the API, issuing HTTP requests.
 
-## Setting up the xUnit test project
+### Setting up the xUnit test project
 
 If you look at our codebase in GitHub, you'll find that it already has a test project under [`EndPointEcommerce.Tests`](https://github.com/EndPointCorp/end-point-ecommerce/tree/main/EndPointEcommerce.Tests). This is an xUnit project, which got created and added to the solution with something like this:
 
@@ -167,7 +175,7 @@ With that, the project is set up. In the end, our [`EndPointEcommerce.Tests/EndP
 </Project>
 ```
 
-## Writing the test fixtures
+### Writing the test fixtures
 
 In a nutshell, [test fixtures](https://en.wikipedia.org/wiki/Test_fixture) are the parts of a test system that don't vary. They are the scaffolding that "stays fixed", and help exercise the system under test. For our integration testing purposes, under .NET and xUnit, they take the form of [class fixtures](https://xunit.net/docs/shared-context#class-fixture). Here's how we constructed them.
 
@@ -368,7 +376,7 @@ Here we have a three-layer design for the fixture classes. `IntegrationTests` in
 
 For this post, we will use `IntegrationTests` because we are focused on integration tests. But, for example, for tests that exercise database interaction components in isolation, maybe it makes more sense to use the `TransactionalTests` class. Or, if a test needs read-only access to the database, maybe using the `DatabaseFixture` directly makes sense.
 
-## Writing some integration tests
+### Writing some integration tests
 
 Now we can finally write some tests. Let's start with a simple one that makes a GET request to a "fetch all products" endpoint that exists in our Web API: `GET /api/Products`.
 
@@ -408,11 +416,11 @@ public class ProductsControllerTests : IntegrationTests
 
 `GetProducts_ReturnsOk` is a very simple smoke test. It just verifies that the endpoint works, and returns a 200 response status code. It creates an HTTP client, using the `CreateHttpClient` method that is defined in `TransactionalTests`, which this test class has access to because it inherits from it. It uses this HTTP client to send a GET request to the endpoint that we want to test (using the client's `GetAsync` method). And finally, it validates that the response is a `200 OK`.
 
-## Writing some more integration tests
+### Writing some more integration tests
 
 OK, now that we understand the basics, let's write a few more test cases in order to demonstrate some other common scenarios.
 
-### A test that writes to and reads from the database
+#### A test that writes to and reads from the database
 
 For example, here's one that validates that a product details endpoint, `GET /api/Products/{id}`, actually returns the data that's stored in the database.
 
@@ -462,7 +470,7 @@ This test method introduces a few more interesting features:
 
 In detail, here's what it does: It uses our `TransactionalTests`'s transaction capability to run within a database transaction. The test's strategy is simple: it first inserts a new record into the database, leveraging the `CreateNewProduct` helper method. Then it sends a request to the Web API's `GET /api/Products/{id}` endpoint. Finally, in the assertion section, it validates that the response came back with the correct HTTP status code. Then it parses the JSON response body into an object, and inspects that object to make sure that it has the correct data in it. That is, that it contains the database record that was inserted at the beginning of the test case.
 
-### A test that makes a POST request
+#### A test that makes a POST request
 
 Using all these concepts, we can also write a test for our user creation endpoint: `POST /api/User`. For example, here's a test that validates that the endpoint stores new records in the database using the given payload:
 
@@ -504,7 +512,7 @@ The only new concept that this test introduces is the use of the HTTP client's `
 
 All of this is made possible by the singleton DB Context instance. Both test code and application code are talking to the same test database. And thanks to the transactions, each test cleans up after it's done so that the next test can run with a clean slate.
 
-### A test that makes many requests
+#### A test that makes many requests
 
 We can also write tests that span multiple requests. Here's one for example that registers a new user account and logs in, so that it can then be allowed access to a secure endpoint:
 
@@ -581,7 +589,7 @@ This test is a little more complicated and introduces a few new concepts. All wi
 2. Uses the `Login` helper method to log in. It calls the `POST /api/User/login` endpoint for this, and validates that the auth cookie gets set.
 3. Sends a request to the `GET api/User` endpoint to fetch the account details of the currently logged in user. Then, it validates that it results in a successful HTTP status code, and that it returns the expected response payload.
 
-### Disabling some application services
+#### Disabling some application services
 
 Something useful about this approach is that it is possible to disable some services on the application under test. We've been writing full integration tests where all system components are exercised. It could be the case, however, that we would like to exclude some components from testing. For example, if the app under test sends emails, we might want to disable that. Or if it invokes another third party service, like a tax calculator or payment processor, we might want the tests to not do that.
 
