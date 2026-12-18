@@ -1,12 +1,12 @@
 ---
 author: "Bimal Gharti Magar"
 title: "Shipping a Multi-Agent Travel Planner On-Prem"
-description: Packaging a five-agent .NET workflow as a Docker Compose stack an ops team can run on their own hardware — multi-stage image, nginx in front, SQLite with a Litestream backup sidecar, OpenTelemetry traces, Prometheus metrics with a starter Grafana dashboard, two health endpoints, SSE keep-alive with resumable turns, a plan-diff view, and a structured error taxonomy.
+description: "Packaging a .NET workflow with five agents as a Docker Compose stack an ops team can run on their own hardware."
 featured:
   endpoint: true
-  image_url: /blog/2026/11/shipping-multi-agent-travel-planner-on-prem/cover.webp
-date: 2026-11-26
-github_issue_number:
+  image_url: /blog/2026/12/shipping-multi-agent-travel-planner-on-prem/cover.webp
+date: 2026-12-18
+github_issue_number: 2215
 tags:
 - dotnet
 - csharp
@@ -16,10 +16,9 @@ tags:
 - programming
 ---
 
-![Snow-capped Annapurna South (left) and the fishtail-shaped summit of Machhapuchhre (right) rise above forested blue ridges under a wispy cloud-streaked sky. In the foreground, people walk across a green lawn behind a red-and-white wooden fence, next to a red-roofed lodge and two gray tents.](/blog/2026/11/shipping-multi-agent-travel-planner-on-prem/cover.webp)
+![Snow-capped Annapurna South (left) and the fishtail-shaped summit of Machhapuchhre (right) rise above forested blue ridges under a wispy cloud-streaked sky.](/blog/2026/12/shipping-multi-agent-travel-planner-on-prem/cover.webp)
 
 <!-- Photo by Bimal Gharti Magar, 2026. Taken at Australian Camp, Kaski, Nepal (28°18'17.6"N 83°49'41.9"E). -->
-
 
 The [previous post](/blog/2026/10/human-in-the-loop-multi-agent-travel-planner/) wired a human-in-the-loop approval gate into the multi-agent travel planner and talked about the weak-model hardening that made it safe to run on cheap providers. What was still missing was the piece between "works on my laptop" and "an operator can install this on their own hardware without asking me questions."
 
@@ -84,7 +83,7 @@ The `.csproj` files are copied before the rest of the source so `dotnet restore`
 
 The compose file is where the deployment shape becomes explicit — one app, one reverse proxy, named volumes for logs and the SQLite data, and a Litestream sidecar guarded by a profile so it only runs when the operator opts in:
 
-![Compose topology — nginx in front of the app on the default profile, Litestream sidecar on an opt-in backup profile replicating the SQLite volume](/blog/2026/11/shipping-multi-agent-travel-planner-on-prem/compose-topology.svg)
+![Compose topology — nginx in front of the app on the default profile, Litestream sidecar on an opt-in backup profile replicating the SQLite volume](/blog/2026/12/shipping-multi-agent-travel-planner-on-prem/compose-topology.svg)
 
 
 ```yaml
@@ -364,7 +363,7 @@ Two things I nearly got wrong. `HttpResponse.Body` is not thread-safe, so the pu
 
 Keep-alive handles the proxy. The other failure mode is the human — a user reloads the tab 30 seconds into a 60-second Auditor pass, or Wi-Fi flickers, or they close the laptop. With the pipeline tied to the HTTP request, that cancels the whole turn mid-flight and the next page load shows an empty right pane.
 
-![Resume sequence — a client disconnect leaves the broker-owned pipeline running, a reconnect with ?turnId and lastEventId replays buffered events then yields live frames](/blog/2026/11/shipping-multi-agent-travel-planner-on-prem/resume-sequence.svg)
+![Resume sequence — a client disconnect leaves the broker-owned pipeline running, a reconnect with ?turnId and lastEventId replays buffered events then yields live frames](/blog/2026/12/shipping-multi-agent-travel-planner-on-prem/resume-sequence.svg)
 
 
 The fix is a `TurnBroker` that owns pipeline lifetime instead of the controller. Each turn gets a bounded ring buffer of events with a monotonic id, kept for 90 seconds past completion. The controller asks the broker to start a turn (handing over the `IConversationLock` so the lock belongs to the pipeline, not the request), then becomes a subscriber. The runner writes events into the buffer; subscribers fan them out to their own `Response.Body`. Dropping a subscriber unwinds only the HTTP write — the pipeline keeps going.
