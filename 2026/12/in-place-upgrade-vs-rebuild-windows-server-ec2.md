@@ -106,3 +106,5 @@ And keep the original instance around for a while after the cutover. Stop it rat
 The in-place route took 13 hours in total, including the unforeseen certificate problem, against an estimate of 8 to 15. The rebuild estimate **started** at 13 hours and ran up to 26.
 
 What I would carry into the next one is that the savings are real, but they are not entirely free: an in-place upgrade moves the work from "rebuild the server" to "verify the server", and there is always something you didn't anticipate. With a good plan, that something stays small, like a TLS certificate that quietly stopped renewing itself, and took a few commands to fix.
+
+Still running Windows Server 2016 on AWS? [Get in touch with us](/contact/) to discuss your upgrade options, assess potential risks, and determine whether an in-place upgrade or rebuild makes sense for your environment.
